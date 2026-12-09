@@ -10,7 +10,7 @@ namespace Tamp.Telemetry;
 /// <c>Tamp.Build</c>, <c>Tamp.Build.Targets</c>, <c>Tamp.Build.Commands</c>
 /// ActivitySources + the <c>Tamp.Build</c> Meter defined in
 /// <c>Tamp.Core</c>) through OpenTelemetry to any OTLP-speaking backend
-/// — Honeycomb, Grafana Tempo / Mimir, Jaeger, self-hosted tamp-beacon,
+/// — Honeycomb, Grafana Tempo / Mimir, Jaeger, a self-hosted collector,
 /// etc.
 /// </summary>
 /// <remarks>
@@ -182,7 +182,7 @@ public sealed class TampTelemetry : IDisposable
             // adopters typically pass) is to APPEND the signal-specific path
             // /v1/traces or /v1/metrics. Do that here so traces don't ship
             // to the bare root of the endpoint — which silently 200s through
-            // a SPA fallback like tamp-beacon's and drops every span.
+            // a SPA fallback (the retired tamp-beacon had one) and drops every span.
             //
             // Only append when the URL doesn't already end with the signal
             // path — adopters who pass the full per-signal URL via
