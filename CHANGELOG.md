@@ -7,6 +7,17 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09 - tamp-beacon references removed
+
+### Changed
+
+- **The package no longer points at `tamp-beacon`, which is retired** ([#11](https://github.com/tamp-build/tamp-telemetry/pull/11); tamp ADR 0028). Beacon is gone from the nuget.org description and from the README's backend list. Nothing changes at runtime: Tamp.Telemetry never depended on beacon and exports to any OTLP endpoint. Also fixes the `openteleemetry` typo in the description.
+- **Dependencies brought to current** ([#10](https://github.com/tamp-build/tamp-telemetry/pull/10)): the test stack, SourceLink and the Tamp core pin.
+
+### Internal
+
+- GitHub Actions pinned to commit SHAs ([#9](https://github.com/tamp-build/tamp-telemetry/pull/9)); repository wired into SonarQube Cloud ([#8](https://github.com/tamp-build/tamp-telemetry/pull/8)); the README no longer lists end-of-life target frameworks ([#7](https://github.com/tamp-build/tamp-telemetry/pull/7)).
+
 ## [0.2.0] - 2026-11-20 - .NET 11 in, .NET 8 and .NET 9 out
 
 ### Changed
