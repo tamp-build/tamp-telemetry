@@ -1,6 +1,6 @@
 # Tamp.Telemetry
 
-> OpenTelemetry emit-side bridge for Tamp builds. One call in `Main` and every build emits structured traces + metrics to any OTLP-speaking backend — Honeycomb, Grafana Tempo, Jaeger, Datadog (via OTLP gateway), self-hosted [tamp-beacon](https://github.com/tamp-build/tamp-beacon), or whatever OTLP receiver you point it at.
+> OpenTelemetry emit-side bridge for Tamp builds. One call in `Main` and every build emits structured traces + metrics to any OTLP-speaking backend — Honeycomb, Grafana Tempo, Jaeger, Datadog (via OTLP gateway), a self-hosted collector, or whatever OTLP receiver you point it at.
 
 | Package | Status |
 |---|---|
@@ -115,7 +115,6 @@ Disposing twice is safe — the underlying `TracerProvider.Dispose` / `MeterProv
 
 Anything that speaks OTLP/HTTP or OTLP/gRPC. Confirmed shapes:
 
-- **[tamp-beacon](https://github.com/tamp-build/tamp-beacon)** — the self-hosted Tamp telemetry receiver (point at `https://<beacon>/v1/traces`).
 - **Honeycomb** — `OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io` + `OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=<api-key>`.
 - **Grafana Tempo / Mimir** — point at your Tempo OTLP endpoint.
 - **Datadog** — point at your local OTLP gateway (Datadog Agent listens on OTLP since DD agent 7.34+).
