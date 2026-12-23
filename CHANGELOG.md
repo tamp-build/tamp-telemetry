@@ -7,6 +7,8 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23 - metrics no longer lost on a `/v1/traces` endpoint; OpenTelemetry 1.22
+
 ### Fixed
 
 - **An OTLP endpoint that ends in `/v1/traces` no longer loses every metric** ([#22](https://github.com/tamp-build/tamp-telemetry/issues/22)). One endpoint serves both signals, and the signal path was appended unless the URL already ended in *that signal's* path. So with `https://otel.example.com/v1/traces`, the form this README and the XML docs showed, traces went to `/v1/traces` and metrics went to `/v1/traces/v1/metrics`. The exporter does not throw on a failed export, so nothing in the build output said so.
@@ -16,6 +18,14 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
   The endpoint is now always read as a base URL, as the OpenTelemetry specification defines `OTEL_EXPORTER_OTLP_ENDPOINT`: a trailing `/v1/traces`, `/v1/metrics` or `/v1/logs`, with or without a trailing slash, is removed before each signal's own path is appended. A base URL (`https://otel.example.com`, `https://otel.example.com/otlp`) behaves as before, so no configuration has to change. A trailing slash after the signal path (`…/v1/traces/`) used to send traces to `/v1/traces/v1/traces`; that is fixed by the same change.
 
   The README and XML-doc examples now show a base URL.
+
+### Changed
+
+- **Depends on OpenTelemetry 1.22.0** (was 1.15.3): `OpenTelemetry` and `OpenTelemetry.Exporter.OpenTelemetryProtocol`. A project that pins either below 1.22.0 itself gets a package downgrade error (NU1605) on restore; raise the pin or drop it. The endpoint tests above read the exporter's real requests off a socket, so the URL handling is checked against 1.22.0.
+
+- Built against Tamp 1.21.2 (was 1.21.1). Nothing in this package's behaviour changes with it.
+
+No API change.
 
 ## [0.2.1] - 2026-12-09 - tamp-beacon references removed
 
