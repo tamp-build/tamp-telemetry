@@ -95,4 +95,98 @@ public sealed class OtlpEndpointPathTests
         Assert.StartsWith("POST /v1/traces", firstLine);
         Assert.DoesNotContain("/v1/traces/v1/traces", firstLine);
     }
+
+    // tamp-telemetry#22: one endpoint serves both signals, so it is always read as a base URL.
+    [Theory]
+    [InlineData("https://otel.example.com", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/v1/traces", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/v1/traces/", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/v1/metrics", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/v1/logs", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/V1/Traces", "https://otel.example.com/v1/traces", "https://otel.example.com/v1/metrics")]
+    [InlineData("https://otel.example.com/otlp", "https://otel.example.com/otlp/v1/traces", "https://otel.example.com/otlp/v1/metrics")]
+    [InlineData("https://otel.example.com/otlp/v1/traces", "https://otel.example.com/otlp/v1/traces", "https://otel.example.com/otlp/v1/metrics")]
+    [InlineData("http://127.0.0.1:4318", "http://127.0.0.1:4318/v1/traces", "http://127.0.0.1:4318/v1/metrics")]
+    [InlineData("https://otel.example.com:8443/v1/traces?tenant=a", "https://otel.example.com:8443/v1/traces?tenant=a", "https://otel.example.com:8443/v1/metrics?tenant=a")]
+    public void An_Endpoint_Is_Read_As_A_Base_Url_For_Both_Signals(string endpoint, string traces, string metrics)
+    {
+        Assert.Equal(traces, TampTelemetry.SignalEndpoint(endpoint, "/v1/traces").AbsoluteUri);
+        Assert.Equal(metrics, TampTelemetry.SignalEndpoint(endpoint, "/v1/metrics").AbsoluteUri);
+    }
+
+    [Fact]
+    public void An_Endpoint_With_No_Scheme_Is_Still_An_Error()
+    {
+        Assert.Throws<UriFormatException>(() => TampTelemetry.SignalEndpoint("otel.example.com", "/v1/traces"));
+    }
+
+    // The wire check for metrics: what the metric exporter actually requests, for the three endpoint
+    // shapes. No activity is started, so the only request on the socket is the metric export.
+    [Theory]
+    [InlineData("")]
+    [InlineData("/v1/traces")]
+    [InlineData("/v1/traces/")]
+    public async Task Http_Exporter_Sends_Metrics_To_V1_Metrics(string endpointSuffix)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        string firstLine = "";
+        var capture = Task.Run(() =>
+        {
+            using var client = listener.AcceptTcpClient();
+            client.ReceiveTimeout = 2000;
+            using var stream = client.GetStream();
+            var buf = new byte[1024];
+            var n = stream.Read(buf, 0, buf.Length);
+            firstLine = Encoding.ASCII.GetString(buf, 0, n).Split('\n')[0].Trim();
+        });
+
+        using (TampTelemetry.Configure(o => o
+            .SetOtlpEndpoint($"http://127.0.0.1:{port}{endpointSuffix}")
+            .SetServiceName("tamp-telemetry-22")))
+        {
+            using var meter = new System.Diagnostics.Metrics.Meter(TampTelemetry.BuildMeter);
+            meter.CreateCounter<long>("tamp.test.count").Add(1);
+            // Disposing the telemetry flushes the metric reader, which is when the exporter connects.
+        }
+
+        await capture.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("POST /v1/metrics HTTP/1.1", firstLine);
+    }
+
+    [Fact]
+    public async Task Http_Exporter_Sends_Traces_To_V1_Traces_When_The_Endpoint_Has_A_Trailing_Slash()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        string firstLine = "";
+        var capture = Task.Run(() =>
+        {
+            using var client = listener.AcceptTcpClient();
+            client.ReceiveTimeout = 2000;
+            using var stream = client.GetStream();
+            var buf = new byte[1024];
+            var n = stream.Read(buf, 0, buf.Length);
+            firstLine = Encoding.ASCII.GetString(buf, 0, n).Split('\n')[0].Trim();
+        });
+
+        using (TampTelemetry.Configure(o => o
+            .SetOtlpEndpoint($"http://127.0.0.1:{port}/v1/traces/")
+            .SetServiceName("tamp-telemetry-22-slash")))
+        {
+            using var source = new ActivitySource(TampTelemetry.BuildActivitySource);
+            using var activity = source.StartActivity("test-span");
+            Assert.NotNull(activity);
+        }
+
+        await capture.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("POST /v1/traces HTTP/1.1", firstLine);
+    }
 }

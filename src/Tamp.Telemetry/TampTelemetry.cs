@@ -23,7 +23,7 @@ namespace Tamp.Telemetry;
 /// </para>
 /// <code>
 /// using var telemetry = TampTelemetry.Configure(t => t
-///     .SetOtlpEndpoint("https://otel.example.com/v1/traces")
+///     .SetOtlpEndpoint("https://otel.example.com")
 ///     .SetServiceName("dasbook")
 ///     .SetServiceVersion(Version));
 ///
@@ -171,32 +171,42 @@ public sealed class TampTelemetry : IDisposable
 
     private static void ConfigureOtlp(OpenTelemetry.Exporter.OtlpExporterOptions o, TampTelemetryOptions options, string signalPath)
     {
-        var url = options.OtlpEndpoint!;
-        if (options.Protocol != OtlpProtocol.Grpc)
-        {
-            // OpenTelemetry .NET treats an explicitly-set OtlpExporterOptions.
-            // Endpoint as the full per-signal URL — AppendSignalPathToEndpoint
-            // defaults to false in that path AND is `internal` in the 1.15
-            // line (so we can't toggle it). The canonical OTel-spec behavior
-            // for OTEL_EXPORTER_OTLP_ENDPOINT (which is what TampTelemetry
-            // adopters typically pass) is to APPEND the signal-specific path
-            // /v1/traces or /v1/metrics. Do that here so traces don't ship
-            // to the bare root of the endpoint — which silently 200s through
-            // a SPA fallback (the retired tamp-beacon had one) and drops every span.
-            //
-            // Only append when the URL doesn't already end with the signal
-            // path — adopters who pass the full per-signal URL via
-            // SetOtlpEndpoint should not get /v1/traces/v1/traces.
-            //
-            // gRPC dials the endpoint as-is (no HTTP path); doesn't apply.
-            if (!url.EndsWith(signalPath, StringComparison.OrdinalIgnoreCase))
-                url = url.TrimEnd('/') + signalPath;
-        }
-        o.Endpoint = new Uri(url);
+        // An explicitly set OtlpExporterOptions.Endpoint is used as-is: the exporter appends no signal path to
+        // it (AppendSignalPathToEndpoint is false on that path, and internal). gRPC dials the endpoint with no
+        // HTTP path, so only OTLP/HTTP needs the per-signal URL.
+        o.Endpoint = options.Protocol == OtlpProtocol.Grpc
+            ? new Uri(options.OtlpEndpoint!)
+            : SignalEndpoint(options.OtlpEndpoint!, signalPath);
         if (!string.IsNullOrEmpty(options.OtlpHeaders)) o.Headers = options.OtlpHeaders;
         o.Protocol = options.Protocol == OtlpProtocol.Grpc
             ? OpenTelemetry.Exporter.OtlpExportProtocol.Grpc
             : OpenTelemetry.Exporter.OtlpExportProtocol.HttpProtobuf;
+    }
+
+    private static readonly string[] SignalPaths = ["/v1/traces", "/v1/metrics", "/v1/logs"];
+
+    /// <summary>
+    /// The OTLP/HTTP URL of one signal for a base endpoint, the way the OpenTelemetry specification defines
+    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c>: a base URL that each signal's path (<c>/v1/traces</c>,
+    /// <c>/v1/metrics</c>) is appended to.
+    /// <para>
+    /// An endpoint that already ends in a signal path, any signal's, with or without a trailing slash, is
+    /// read as the base it was built from. One endpoint serves both signals here, so a URL ending in
+    /// <c>/v1/traces</c> must not send metrics to <c>/v1/traces/v1/metrics</c> (tamp-telemetry#22).
+    /// </para>
+    /// </summary>
+    internal static Uri SignalEndpoint(string endpoint, string signalPath)
+    {
+        var builder = new UriBuilder(new Uri(endpoint)); // new Uri: a URL with no scheme stays an error, as before
+        var path = builder.Path.TrimEnd('/');
+        foreach (var known in SignalPaths)
+        {
+            if (!path.EndsWith(known, StringComparison.OrdinalIgnoreCase)) continue;
+            path = path[..^known.Length].TrimEnd('/');
+            break;
+        }
+        builder.Path = path + signalPath;
+        return builder.Uri;
     }
 
     private static string DetectOsType()

@@ -35,7 +35,7 @@ class Build : TampBuild
 }
 ```
 
-That's it. Set `OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com/v1/traces` in CI and every build sends spans + metrics. Local dev defaults to no-emit unless an adopter sets the env explicitly.
+That's it. Set `OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com` in CI and every build sends spans + metrics. Local dev defaults to no-emit unless an adopter sets the env explicitly.
 
 ## Install
 
@@ -53,7 +53,7 @@ Reads standard OpenTelemetry environment variables:
 
 | Env var | Effect |
 |---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base endpoint URI (e.g. `https://otel.example.com/v1/traces`). Without this, the SDK is configured but no exporter attaches. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base endpoint URI (e.g. `https://otel.example.com`). Over OTLP/HTTP, traces go to `/v1/traces` under it and metrics to `/v1/metrics`. Without this, the SDK is configured but no exporter attaches. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Comma-separated `k=v` header pairs — typically auth: `Authorization=Bearer abc123` |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` (default) or `grpc` |
 | `OTEL_SERVICE_NAME` | `service.name` resource attribute |
@@ -65,7 +65,7 @@ This is the recommended shape for CI — your CI vendor supplies the env vars (`
 
 ```csharp
 using var telemetry = TampTelemetry.Configure(t => t
-    .SetOtlpEndpoint("https://otel.example.com/v1/traces")
+    .SetOtlpEndpoint("https://otel.example.com")
     .SetOtlpHeaders($"Authorization=Bearer {ApiToken.Reveal()}")
     .SetServiceName("dasbook")
     .SetServiceVersion(Version)
@@ -118,7 +118,7 @@ Anything that speaks OTLP/HTTP or OTLP/gRPC. Confirmed shapes:
 - **Honeycomb** — `OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io` + `OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=<api-key>`.
 - **Grafana Tempo / Mimir** — point at your Tempo OTLP endpoint.
 - **Datadog** — point at your local OTLP gateway (Datadog Agent listens on OTLP since DD agent 7.34+).
-- **Jaeger** — Jaeger collector accepts OTLP since 1.35+ (`https://<jaeger>:4318/v1/traces`).
+- **Jaeger** — Jaeger collector accepts OTLP since 1.35+ (`https://<jaeger>:4318`).
 
 ## What's NOT here (yet)
 
