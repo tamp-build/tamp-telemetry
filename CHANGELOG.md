@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An OTLP endpoint that ends in `/v1/traces` no longer loses every metric** ([#22](https://github.com/tamp-build/tamp-telemetry/issues/22)). One endpoint serves both signals, and the signal path was appended unless the URL already ended in *that signal's* path. So with `https://otel.example.com/v1/traces`, the form this README and the XML docs showed, traces went to `/v1/traces` and metrics went to `/v1/traces/v1/metrics`. The exporter does not throw on a failed export, so nothing in the build output said so.
+
+  **If you used a `/v1/traces` endpoint with 0.1.2 through 0.2.1 over OTLP/HTTP, your `tamp.builds.*`, `tamp.targets.*` and `tamp.commands.*` metrics were not delivered.** Traces were. gRPC was not affected.
+
+  The endpoint is now always read as a base URL, as the OpenTelemetry specification defines `OTEL_EXPORTER_OTLP_ENDPOINT`: a trailing `/v1/traces`, `/v1/metrics` or `/v1/logs`, with or without a trailing slash, is removed before each signal's own path is appended. A base URL (`https://otel.example.com`, `https://otel.example.com/otlp`) behaves as before, so no configuration has to change. A trailing slash after the signal path (`…/v1/traces/`) used to send traces to `/v1/traces/v1/traces`; that is fixed by the same change.
+
+  The README and XML-doc examples now show a base URL.
+
 ## [0.2.1] - 2026-12-09 - tamp-beacon references removed
 
 ### Changed

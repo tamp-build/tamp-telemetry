@@ -16,7 +16,9 @@ public enum OtlpProtocol
 public sealed class TampTelemetryOptions
 {
     /// <summary>
-    /// Base OTLP endpoint URI (e.g. <c>https://otel.example.com/v1/traces</c>).
+    /// Base OTLP endpoint URI (e.g. <c>https://otel.example.com</c>). Over OTLP/HTTP, traces are sent to
+    /// <c>/v1/traces</c> under it and metrics to <c>/v1/metrics</c>; a URL that already ends in one of those
+    /// paths is read as its base.
     /// Leave null to skip the OTLP exporter entirely — useful for adopters
     /// who want the same build script local and in CI but only emit telemetry
     /// when an endpoint is configured via environment.
